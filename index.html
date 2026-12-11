@@ -47,10 +47,11 @@
   <label class="label" for="ip">TV address</label>
   <input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.200.4">
   <ol>
-    <li><a id="trust" href="#" target="_blank" rel="noopener">Open the TV's address</a>. Safari will warn the connection isn't private: tap <b>Show Details → visit this website → Visit Website</b>. Then come back here.</li>
-    <li>Tap <b>Show PIN on TV</b>, then type the 4-digit PIN the TV shows.</li>
+    <li><a id="trust" href="#" target="_blank" rel="noopener">Open the TV's address</a>. Safari will warn the connection isn't private: tap <b>Show Details → visit this website → Visit Website</b>. You'll then see a page saying <b>“Unhandled Exception”</b> — that's normal and means it worked. Come back here.</li>
+    <li>Tap <b>Check connection</b>. When it says the TV was found, tap <b>Show PIN on TV</b> and type the 4-digit PIN the TV shows.</li>
   </ol>
-  <div class="row"><button id="startPair" class="primary">Show PIN on TV</button></div>
+  <div class="row"><button id="check">Check connection</button><button id="startPair" class="primary">Show PIN on TV</button></div>
+  <p id="checkMsg" style="margin:10px 0 0"></p>
   <div id="pinRow" class="hidden" style="margin-top:12px">
     <input id="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="PIN from TV">
     <button id="finishPair" class="primary" style="width:100%">Pair</button>
@@ -82,6 +83,13 @@
     <button data-key="play" aria-label="Play">▶</button>
     <button data-key="pause" aria-label="Pause">⏸</button>
     <button data-key="ff" aria-label="Fast forward">⏩</button>
+  </div>
+  <div class="label">Apps</div>
+  <div class="grid c4">
+    <button data-app="plex">Plex</button><button data-app="netflix">Netflix</button>
+    <button data-app="youtube">YouTube</button><button data-app="prime">Prime</button>
+    <button data-app="disney">Disney+</button><button data-app="hulu">Hulu</button>
+    <button data-app="peacock">Peacock</button><button data-key="exit">Exit app</button>
   </div>
   <div class="label">Inputs</div>
   <div class="grid c3">
@@ -115,6 +123,11 @@
     back:[4,0], home:[4,15], menu:[4,8], exit:[9,0],
     play:[2,3], pause:[2,2], ff:[2,0], rew:[2,1], input_next:[7,1]
   };
+  // Launch payloads from Vizio's SmartCast app catalog
+  const APPS = {
+    plex:[2,'9'], netflix:[3,'1'], youtube:[5,'1'], prime:[2,'4'],
+    disney:[2,'75'], hulu:[2,'3'], peacock:[2,'88']
+  };
   const $ = id => document.getElementById(id);
   const store = {
     get(k, d) { try { return localStorage.getItem('vizio_' + k) ?? d; } catch { return d; } },
@@ -130,7 +143,7 @@
   const base = () => 'https://' + ip + ':7345';
 
   async function tv(method, path, body, auth = true) {
-    const headers = {};
+    const headers = { Accept: 'application/json' };
     if (auth && token) headers.AUTH = token;
     if (body) headers['Content-Type'] = 'application/json';
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
@@ -147,6 +160,22 @@
     const item = cur && cur.ITEMS && cur.ITEMS[0];
     if (!item) return cur;
     return tv('PUT', '/menu_native/dynamic/tv_settings/' + path, { REQUEST: 'MODIFY', HASHVAL: item.HASHVAL, VALUE: value });
+  }
+  const launchApp = name => { const a = APPS[name]; return tv('PUT', '/app/launch', { VALUE: { NAME_SPACE: a[0], APP_ID: a[1], MESSAGE: null } }); };
+  async function checkConnection() {
+    const msg = $('checkMsg');
+    msg.textContent = 'Checking…';
+    try {
+      const info = await tv('GET', '/state/device/deviceinfo', null, false);
+      const v = info && info.ITEMS && info.ITEMS[0] && info.ITEMS[0].VALUE;
+      msg.textContent = v ? 'Found “' + (v.CAST_NAME || v.MODEL_NAME) + '”. Now tap Show PIN on TV.' : 'The TV answered, but oddly. Try again.';
+      return !!v;
+    } catch (e) {
+      msg.textContent = e.name === 'AbortError'
+        ? 'No answer from the TV. Make sure this phone is on the same Wi-Fi as the TV, any VPN is off, and the TV is on.'
+        : 'Safari is blocking the TV. Do step 1 again (tap through the “not private” warning), then come back.';
+      return false;
+    }
   }
   const sendKey = name => { const k = KEYS[name]; return tv('PUT', '/key_command/', { KEYLIST: [{ CODESET: k[0], CODE: k[1], ACTION: 'KEYPRESS' }] }); };
 
@@ -182,7 +211,9 @@
   }
 
   $('ip').addEventListener('input', e => { ip = e.target.value.trim(); store.set('ip', ip); $('trust').href = base() + '/state/device/deviceinfo'; });
+  $('check').addEventListener('click', checkConnection);
   $('startPair').addEventListener('click', async () => {
+    if (!(await checkConnection())) return;
     say('Asking TV for PIN…');
     try {
       const j = await tv('PUT', '/pairing/start', { DEVICE_ID, DEVICE_NAME: 'Web Remote' }, false);
@@ -202,12 +233,13 @@
   $('reset').addEventListener('click', () => { token = ''; store.del('token'); showSetup(); });
 
   const flash = b => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); };
-  document.querySelectorAll('#remote button[data-key], #remote button[data-input], #remote button[data-scene], #remote button[data-backlight], #remote button[data-sleep]').forEach(b => {
+  document.querySelectorAll('#remote button[data-key], #remote button[data-app], #remote button[data-input], #remote button[data-scene], #remote button[data-backlight], #remote button[data-sleep]').forEach(b => {
     const label = b.getAttribute('aria-label') || b.textContent.trim();
     const d = b.dataset;
     const fire = () => {
       flash(b);
       if (d.key) run(label, () => sendKey(d.key));
+      else if (d.app) run(label, () => launchApp(d.app));
       else if (d.input) run(label, () => setSetting('devices/current_input', d.input));
       else if (d.backlight) run('Backlight ' + d.backlight, () => setSetting('picture/backlight', +d.backlight));
       else if (d.sleep) run('Sleep ' + label, () => setSetting('system/timers/sleep_timer', d.sleep));
