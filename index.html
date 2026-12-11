@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TV Remote">
+<title>TV Remote</title>
+<style>
+  :root { --bg:#111214; --key:#24262b; --key-on:#3a3d44; --text:#f2f2f2; --muted:#9a9ca3; --accent:#4f8cff; --red:#d9534f; --line:#2e3036; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px -apple-system, system-ui, sans-serif;
+         padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px); max-width:460px; margin-inline:auto; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  #status { font-size:13px; color:var(--muted); text-align:right; }
+  .grid { display:grid; gap:10px; margin-bottom:14px; }
+  .c2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .c3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .c4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  button { border:0; border-radius:14px; background:var(--key); color:var(--text); font:inherit; font-size:15px;
+           min-height:52px; padding:0 6px; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  button:active, button.hit { background:var(--key-on); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.power { background:var(--red); } button.ok, button.primary { background:var(--accent); font-weight:600; }
+  button.link { background:none; color:var(--accent); min-height:44px; padding:0; }
+  .pad { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(3,62px); max-width:300px; margin:0 auto 14px; }
+  .pad button { min-height:0; font-size:20px; }
+  .label { font-size:12px; color:var(--muted); margin:4px 2px 8px; }
+  .big { font-size:22px; }
+  #setup { border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  #setup h2 { font-size:16px; margin:0 0 6px; } #setup p { color:var(--muted); font-size:14px; margin:0 0 12px; line-height:1.45; }
+  #setup ol { color:var(--muted); font-size:14px; padding-left:20px; margin:0 0 14px; line-height:1.5; }
+  input { width:100%; font:inherit; font-size:16px; color:var(--text); background:var(--key); border:1px solid var(--line);
+          border-radius:12px; padding:12px; margin-bottom:10px; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  a { color:var(--accent); }
+  .hidden { display:none !important; }
+  footer { text-align:center; margin-top:6px; }
+</style>
+</head>
+<body>
+<header><h1 id="tvname">TV Remote</h1><span id="status">Loading…</span></header>
+
+<section id="setup" class="hidden">
+  <h2>Connect to your TV</h2>
+  <p>Your phone must be on the same Wi-Fi as the TV, and the TV must be on.</p>
+  <label class="label" for="ip">TV address</label>
+  <input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.200.4">
+  <ol>
+    <li><a id="trust" href="#" target="_blank" rel="noopener">Open the TV's address</a>. Safari will warn the connection isn't private: tap <b>Show Details → visit this website → Visit Website</b>. Then come back here.</li>
+    <li>Tap <b>Show PIN on TV</b>, then type the 4-digit PIN the TV shows.</li>
+  </ol>
+  <div class="row"><button id="startPair" class="primary">Show PIN on TV</button></div>
+  <div id="pinRow" class="hidden" style="margin-top:12px">
+    <input id="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="PIN from TV">
+    <button id="finishPair" class="primary" style="width:100%">Pair</button>
+  </div>
+  <details style="margin-top:12px"><summary class="label" style="display:inline">Already have an access code?</summary>
+    <input id="token" autocomplete="off" placeholder="Access code" style="margin-top:8px">
+    <button id="saveToken" style="width:100%">Save code</button>
+  </details>
+</section>
+
+<main id="remote" class="hidden">
+  <div class="grid c3">
+    <button class="power" data-key="power_toggle">⏻ Power</button>
+    <button data-key="input_next">Input</button>
+    <button data-key="home">Home</button>
+  </div>
+  <div class="grid pad">
+    <span></span><button data-key="up" aria-label="Up">▲</button><span></span>
+    <button data-key="left" aria-label="Left">◀</button><button class="ok" data-key="ok">OK</button><button data-key="right" aria-label="Right">▶</button>
+    <button data-key="back" aria-label="Back">↩</button><button data-key="down" aria-label="Down">▼</button><button data-key="menu" aria-label="Menu">☰</button>
+  </div>
+  <div class="grid c3">
+    <button class="big" data-key="vol_down" data-repeat aria-label="Volume down">−</button>
+    <button data-key="mute">Mute</button>
+    <button class="big" data-key="vol_up" data-repeat aria-label="Volume up">+</button>
+  </div>
+  <div class="grid c4">
+    <button data-key="rew" aria-label="Rewind">⏪</button>
+    <button data-key="play" aria-label="Play">▶</button>
+    <button data-key="pause" aria-label="Pause">⏸</button>
+    <button data-key="ff" aria-label="Fast forward">⏩</button>
+  </div>
+  <div class="label">Inputs</div>
+  <div class="grid c3">
+    <button data-input="HDMI-1">HDMI 1</button>
+    <button data-input="HDMI-2">HDMI 2</button>
+    <button data-input="SMARTCAST">SmartCast</button>
+  </div>
+  <div class="label">Scenes</div>
+  <div class="grid c2">
+    <button data-scene="bedtime">Bedtime</button>
+    <button data-scene="daytime">Daytime</button>
+  </div>
+  <div class="label">Backlight</div>
+  <div class="grid c4">
+    <button data-backlight="20">20</button><button data-backlight="40">40</button>
+    <button data-backlight="60">60</button><button data-backlight="80">80</button>
+  </div>
+  <div class="label">Sleep timer</div>
+  <div class="grid c4">
+    <button data-sleep="Off">Off</button><button data-sleep="30 minutes">30m</button>
+    <button data-sleep="60 minutes">60m</button><button data-sleep="90 minutes">90m</button>
+  </div>
+  <footer><button id="reset" class="link">Change TV / re-pair</button></footer>
+</main>
+
+<script>
+{
+  const KEYS = {
+    power_toggle:[11,2], power_off:[11,0], vol_up:[5,1], vol_down:[5,0], mute:[5,4],
+    up:[3,8], down:[3,0], left:[3,1], right:[3,7], ok:[3,2],
+    back:[4,0], home:[4,15], menu:[4,8], exit:[9,0],
+    play:[2,3], pause:[2,2], ff:[2,0], rew:[2,1], input_next:[7,1]
+  };
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { return localStorage.getItem('vizio_' + k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('vizio_' + k, v); } catch {} },
+    del(k) { try { localStorage.removeItem('vizio_' + k); } catch {} }
+  };
+  const DEVICE_ID = (() => { let id = store.get('device', ''); if (!id) { id = 'web-remote-' + Math.random().toString(36).slice(2, 10); store.set('device', id); } return id; })();
+  let ip = store.get('ip', '192.168.200.4');
+  let token = store.get('token', '');
+  let pairReq = null;
+  const statusEl = $('status');
+  const say = t => { statusEl.textContent = t; };
+  const base = () => 'https://' + ip + ':7345';
+
+  async function tv(method, path, body, auth = true) {
+    const headers = {};
+    if (auth && token) headers.AUTH = token;
+    if (body) headers['Content-Type'] = 'application/json';
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const r = await fetch(base() + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, mode: 'cors' });
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const ok = j => j && j.STATUS && j.STATUS.RESULT === 'SUCCESS';
+  const netError = e => say(e.name === 'AbortError' ? 'TV not responding (is it on?)' : 'Can\'t reach TV — trust it in Safari first, or it\'s off');
+
+  async function setSetting(path, value) {
+    const cur = await tv('GET', '/menu_native/dynamic/tv_settings/' + path);
+    const item = cur && cur.ITEMS && cur.ITEMS[0];
+    if (!item) return cur;
+    return tv('PUT', '/menu_native/dynamic/tv_settings/' + path, { REQUEST: 'MODIFY', HASHVAL: item.HASHVAL, VALUE: value });
+  }
+  const sendKey = name => { const k = KEYS[name]; return tv('PUT', '/key_command/', { KEYLIST: [{ CODESET: k[0], CODE: k[1], ACTION: 'KEYPRESS' }] }); };
+
+  let queue = Promise.resolve();
+  function run(label, job) {
+    queue = queue.then(async () => {
+      say(label + '…');
+      try {
+        const res = await job();
+        const all = Array.isArray(res) ? res : [res];
+        if (all.every(ok)) say(label + ' ✓');
+        else if (all.some(j => j && j.STATUS && /PAIR|AUTH/i.test(j.STATUS.RESULT))) { say('Pairing lost — pair again'); showSetup(); }
+        else say(label + ' failed');
+      } catch (e) { netError(e); }
+    });
+  }
+
+  function showSetup() {
+    $('setup').classList.remove('hidden'); $('remote').classList.add('hidden');
+    $('ip').value = ip; $('trust').href = base() + '/state/device/deviceinfo';
+    say('Not paired');
+  }
+  async function showRemote() {
+    $('setup').classList.add('hidden'); $('remote').classList.remove('hidden');
+    say('Checking TV…');
+    try {
+      const info = await tv('GET', '/state/device/deviceinfo', null, false);
+      const name = info && info.ITEMS && info.ITEMS[0] && info.ITEMS[0].VALUE && info.ITEMS[0].VALUE.CAST_NAME;
+      if (name) $('tvname').textContent = name;
+      const p = await tv('GET', '/state/device/power_mode');
+      if (ok(p)) say('Connected'); else if (p && p.STATUS && /PAIR/i.test(p.STATUS.RESULT)) { showSetup(); } else say('Connected?');
+    } catch (e) { netError(e); }
+  }
+
+  $('ip').addEventListener('input', e => { ip = e.target.value.trim(); store.set('ip', ip); $('trust').href = base() + '/state/device/deviceinfo'; });
+  $('startPair').addEventListener('click', async () => {
+    say('Asking TV for PIN…');
+    try {
+      const j = await tv('PUT', '/pairing/start', { DEVICE_ID, DEVICE_NAME: 'Web Remote' }, false);
+      if (ok(j)) { pairReq = j.ITEM; $('pinRow').classList.remove('hidden'); $('pin').focus(); say('Enter the PIN on the TV'); }
+      else say('TV said: ' + (j && j.STATUS ? j.STATUS.RESULT : 'error'));
+    } catch (e) { netError(e); }
+  });
+  $('finishPair').addEventListener('click', async () => {
+    if (!pairReq) return;
+    try {
+      const j = await tv('PUT', '/pairing/pair', { DEVICE_ID, CHALLENGE_TYPE: pairReq.CHALLENGE_TYPE, RESPONSE_VALUE: $('pin').value.trim(), PAIRING_REQ_TOKEN: pairReq.PAIRING_REQ_TOKEN }, false);
+      if (ok(j) && j.ITEM && j.ITEM.AUTH_TOKEN) { token = j.ITEM.AUTH_TOKEN; store.set('token', token); $('pin').value = ''; showRemote(); }
+      else say('Wrong PIN or timed out — try again');
+    } catch (e) { netError(e); }
+  });
+  $('saveToken').addEventListener('click', () => { const t = $('token').value.trim(); if (t) { token = t; store.set('token', t); showRemote(); } });
+  $('reset').addEventListener('click', () => { token = ''; store.del('token'); showSetup(); });
+
+  const flash = b => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 150); };
+  document.querySelectorAll('#remote button[data-key], #remote button[data-input], #remote button[data-scene], #remote button[data-backlight], #remote button[data-sleep]').forEach(b => {
+    const label = b.getAttribute('aria-label') || b.textContent.trim();
+    const d = b.dataset;
+    const fire = () => {
+      flash(b);
+      if (d.key) run(label, () => sendKey(d.key));
+      else if (d.input) run(label, () => setSetting('devices/current_input', d.input));
+      else if (d.backlight) run('Backlight ' + d.backlight, () => setSetting('picture/backlight', +d.backlight));
+      else if (d.sleep) run('Sleep ' + label, () => setSetting('system/timers/sleep_timer', d.sleep));
+      else if (d.scene === 'bedtime') run('Bedtime', async () => [await setSetting('picture/backlight', 40), await setSetting('system/timers/sleep_timer', '60 minutes')]);
+      else if (d.scene === 'daytime') run('Daytime', async () => [await setSetting('picture/backlight', 80), await setSetting('system/timers/sleep_timer', 'Off')]);
+    };
+    if ('repeat' in d) {
+      let t; const stop = () => clearInterval(t);
+      b.addEventListener('pointerdown', e => { e.preventDefault(); fire(); t = setInterval(fire, 250); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+    } else b.addEventListener('click', fire);
+  });
+
+  if (token) showRemote(); else showSetup();
+}
+</script>
+</body>
+</html>
