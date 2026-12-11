@@ -27,9 +27,9 @@
   .pad button { min-height:0; font-size:20px; }
   .label { font-size:12px; color:var(--muted); margin:4px 2px 8px; }
   .big { font-size:22px; }
-  #setup { border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
-  #setup h2 { font-size:16px; margin:0 0 6px; } #setup p { color:var(--muted); font-size:14px; margin:0 0 12px; line-height:1.45; }
-  #setup ol { color:var(--muted); font-size:14px; padding-left:20px; margin:0 0 14px; line-height:1.5; }
+  #setup, #scriptable { border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  #setup h2, #scriptable h2 { font-size:16px; margin:0 0 6px; } #setup p, #scriptable p { color:var(--muted); font-size:14px; margin:0 0 12px; line-height:1.45; }
+  #setup ol, #scriptable ol { color:var(--muted); font-size:14px; padding-left:20px; margin:0 0 14px; line-height:1.5; }
   input { width:100%; font:inherit; font-size:16px; color:var(--text); background:var(--key); border:1px solid var(--line);
           border-radius:12px; padding:12px; margin-bottom:10px; }
   .row { display:flex; gap:10px; } .row > * { flex:1; }
@@ -40,6 +40,20 @@
 </head>
 <body>
 <header><h1 id="tvname">TV Remote</h1><span id="status">Loading…</span></header>
+
+<section id="scriptable">
+  <h2>On iPhone? Use the Scriptable version</h2>
+  <p>iPhone Safari won't talk to the TV because of its certificate. The free <b>Scriptable</b> app can, so the remote runs there instead.</p>
+  <ol>
+    <li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> from the App Store.</li>
+    <li>Tap <b>Copy remote script</b> below.</li>
+    <li>In Scriptable, tap <b>+</b>, paste, and name it <b>TV Remote</b>. Tap <b>Done</b>, then tap the script to run it.</li>
+    <li>It asks for the TV address, then shows a PIN on the TV to pair (or use your access code).</li>
+    <li>Optional: tap the script's <b>…</b> → <b>Add to Home Screen</b> for a one-tap icon.</li>
+  </ol>
+  <button id="copyScript" class="primary" style="width:100%">Copy remote script</button>
+  <p id="copyMsg" style="margin:10px 0 0"></p>
+</section>
 
 <section id="setup" class="hidden">
   <h2>Connect to your TV</h2>
@@ -251,6 +265,21 @@
       b.addEventListener('pointerdown', e => { e.preventDefault(); fire(); t = setInterval(fire, 250); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
     } else b.addEventListener('click', fire);
+  });
+
+  // Scriptable script: preload so the copy happens inside the tap (Safari requires that)
+  let scriptText = '';
+  fetch('vizio-remote.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { scriptText = t; }).catch(() => {});
+  $('copyScript').addEventListener('click', async () => {
+    const msg = $('copyMsg');
+    if (!scriptText) { msg.innerHTML = 'Still loading. Try again, or <a href="vizio-remote.js" target="_blank" rel="noopener">open the script</a> and copy it.'; return; }
+    try { await navigator.clipboard.writeText(scriptText); msg.textContent = 'Copied. Now open Scriptable, tap +, and paste.'; }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = scriptText; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+      const done = document.execCommand && document.execCommand('copy'); ta.remove();
+      msg.innerHTML = done ? 'Copied. Now open Scriptable, tap +, and paste.' : 'Couldn\'t copy automatically. <a href="vizio-remote.js" target="_blank" rel="noopener">Open the script</a>, select all, and copy.';
+    }
   });
 
   if (token) showRemote(); else showSetup();
