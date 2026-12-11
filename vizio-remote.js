@@ -17,7 +17,8 @@ const APPS = {
   'Disney+': [2, '75'], Hulu: [2, '3'], Peacock: [2, '88']
 };
 
-let ip = Keychain.contains(KC_IP) ? Keychain.get(KC_IP) : '192.168.200.4';
+let ip = Keychain.contains(KC_IP) ? Keychain.get(KC_IP) : '192.168.1.183';
+if (ip === '192.168.200.4') { ip = '192.168.1.183'; Keychain.set(KC_IP, ip); } // TV moved to the main Wi-Fi
 let token = Keychain.contains(KC_TOKEN) ? Keychain.get(KC_TOKEN) : '';
 let status = 'Ready';
 let table;
@@ -69,7 +70,7 @@ async function askText(title, message, placeholder, value, numeric) {
 }
 
 async function setup() {
-  const newIp = await askText('TV address', 'Your iPhone must be on the same Wi-Fi as the TV.', '192.168.200.4', ip);
+  const newIp = await askText('TV address', 'Your iPhone must be on the same Wi-Fi as the TV.', '192.168.1.183', ip);
   if (newIp === null) return false;
   ip = newIp; Keychain.set(KC_IP, ip);
 

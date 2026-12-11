@@ -59,7 +59,7 @@
   <h2>Connect to your TV</h2>
   <p>Your phone must be on the same Wi-Fi as the TV, and the TV must be on.</p>
   <label class="label" for="ip">TV address</label>
-  <input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.200.4">
+  <input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.1.183">
   <ol>
     <li><a id="trust" href="#" target="_blank" rel="noopener">Open the TV's address</a>. Safari will warn the connection isn't private: tap <b>Show Details → visit this website → Visit Website</b>. You'll then see a page saying <b>“Unhandled Exception”</b> — that's normal and means it worked. Come back here.</li>
     <li>Tap <b>Check connection</b>. When it says the TV was found, tap <b>Show PIN on TV</b> and type the 4-digit PIN the TV shows.</li>
@@ -149,7 +149,8 @@
     del(k) { try { localStorage.removeItem('vizio_' + k); } catch {} }
   };
   const DEVICE_ID = (() => { let id = store.get('device', ''); if (!id) { id = 'web-remote-' + Math.random().toString(36).slice(2, 10); store.set('device', id); } return id; })();
-  let ip = store.get('ip', '192.168.200.4');
+  let ip = store.get('ip', '192.168.1.183');
+  if (ip === '192.168.200.4') { ip = '192.168.1.183'; store.set('ip', ip); } // TV moved to the main Wi-Fi
   let token = store.get('token', '');
   let pairReq = null;
   const statusEl = $('status');
